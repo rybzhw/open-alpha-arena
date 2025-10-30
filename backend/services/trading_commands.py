@@ -196,9 +196,9 @@ def place_ai_driven_crypto_order(max_ratio: float = 0.2) -> None:
                 else:
                     continue
 
+                leverage = int(decision.get("leverage", 1)) or 1
                 # Create and execute order
                 name = SUPPORTED_SYMBOLS[symbol]
-                
                 order = create_order(
                     db=db,
                     account=account,
@@ -208,24 +208,20 @@ def place_ai_driven_crypto_order(max_ratio: float = 0.2) -> None:
                     order_type="MARKET",
                     price=None,
                     quantity=quantity,
+                    leverage=leverage  # 新增leverage参数, 下层方法需接收但默认不处理
                 )
-
                 db.commit()
                 db.refresh(order)
-
                 executed = check_and_execute_order(db, order)
                 if executed:
                     db.refresh(order)
                     logger.info(
-                        f"AI order executed: account={account.name} {side} {symbol} {order.order_no} "
-                        f"quantity={quantity} reason='{reason}'"
+                        f"AI order executed: account={account.name} {side} {symbol} {order.order_no} quantity={quantity} leverage={leverage} reason='{reason}'"
                     )
                 else:
                     logger.info(
-                        f"AI order created but not executed: account={account.name} {side} {symbol} "
-                        f"quantity={quantity} order_id={order.order_no} reason='{reason}'"
+                        f"AI order created but not executed: account={account.name} {side} {symbol} quantity={quantity} order_id={order.order_no} leverage={leverage} reason='{reason}'"
                     )
-                
                 # Save decision with final execution status (only called once)
                 save_ai_decision(db, account, decision, portfolio, executed=executed, order_id=order.id)
 

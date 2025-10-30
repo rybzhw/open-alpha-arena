@@ -6,14 +6,14 @@ from .market_data import get_last_price
 
 def calc_positions_value(db: Session, account_id: int) -> float:
     """
-    Calculate total market value of positions
+    计算所有仓位的名义总价值 (sum(quantity * price * leverage))。
 
     Args:
         db: Database session
         account_id: Account ID
 
     Returns:
-        Total market value of positions, returns 0 if price cannot be obtained
+        Total notional value of positions, returns 0 if price cannot be obtained
     """
     positions = db.query(Position).filter(Position.account_id == account_id).all()
     total = Decimal("0")
@@ -21,7 +21,7 @@ def calc_positions_value(db: Session, account_id: int) -> float:
     for p in positions:
         try:
             price = Decimal(str(get_last_price(p.symbol, p.market)))
-            total += price * Decimal(p.quantity)
+            total += price * Decimal(str(p.quantity)) * Decimal(str(p.leverage))
         except Exception as e:
             # Log error but don't interrupt calculation, skip position if price cannot be obtained
             import logging

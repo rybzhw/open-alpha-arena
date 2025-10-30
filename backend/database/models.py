@@ -87,6 +87,8 @@ class Position(Base):
     quantity = Column(DECIMAL(18, 8), nullable=False, default=0)  # Support fractional crypto amounts
     available_quantity = Column(DECIMAL(18, 8), nullable=False, default=0)
     avg_cost = Column(DECIMAL(18, 6), nullable=False, default=0)
+    leverage = Column(Integer, nullable=False, default=1)  # 加权平均杠杆
+    update_time = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     created_at = Column(TIMESTAMP, server_default=func.current_timestamp())
     updated_at = Column(
         TIMESTAMP, server_default=func.current_timestamp(), onupdate=func.current_timestamp()
@@ -106,11 +108,13 @@ class Order(Base):
     name = Column(String(100), nullable=False)   # e.g., 'Bitcoin'
     market = Column(String(10), nullable=False, default="CRYPTO")
     side = Column(String(10), nullable=False)
-    order_type = Column(String(20), nullable=False)
-    price = Column(DECIMAL(18, 6))
-    quantity = Column(DECIMAL(18, 8), nullable=False)  # Support fractional crypto amounts
-    filled_quantity = Column(DECIMAL(18, 8), nullable=False, default=0)
-    status = Column(String(20), nullable=False)
+    order_type = Column(String(20), nullable=False)  # LIMIT, MARKET
+    price = Column(Float, nullable=True)
+    quantity = Column(Float, nullable=False)
+    leverage = Column(Integer, nullable=False, default=1)  # 杠杆倍数，1表示现货
+    filled_quantity = Column(Float, nullable=False, default=0)
+    status = Column(String(20), nullable=False)  # PENDING, FILLED, CANCELED
+    order_time = Column(DateTime, default=datetime.utcnow)
     created_at = Column(TIMESTAMP, server_default=func.current_timestamp())
     updated_at = Column(
         TIMESTAMP, server_default=func.current_timestamp(), onupdate=func.current_timestamp()

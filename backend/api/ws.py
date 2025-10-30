@@ -119,8 +119,12 @@ async def _send_snapshot_optimized(db: Session, account_id: int):
         db.query(AIDecisionLog).filter(AIDecisionLog.account_id == account_id).order_by(AIDecisionLog.decision_time.desc()).limit(10).all()  # Reduced from 20 to 10
     )
     
-    # Use cached positions value calculation
-    positions_value = calc_positions_value(db, account_id)
+    # Use cached positions value calculation. This is now NOTIONAL value.
+    positions_notional_value = calc_positions_value(db, account_id)
+
+    total_notional_assets = positions_notional_value + float(account.current_cash)
+    initial_capital = float(account.initial_capital)
+    return_rate = (total_notional_assets / initial_capital) - 1 if initial_capital > 0 else 0.0
 
     overview = {
         "account": {
@@ -132,8 +136,9 @@ async def _send_snapshot_optimized(db: Session, account_id: int):
             "current_cash": float(account.current_cash),
             "frozen_cash": float(account.frozen_cash),
         },
-        "total_assets": positions_value + float(account.current_cash),
-        "positions_value": positions_value,
+        "return_rate": return_rate,
+        "total_notional_value": total_notional_assets,
+        "positions_notional_value": positions_notional_value,
     }
     
     # Optimize position enrichment - batch price fetching
@@ -166,8 +171,10 @@ async def _send_snapshot_optimized(db: Session, account_id: int):
             "quantity": float(p.quantity),
             "available_quantity": float(p.available_quantity),
             "avg_cost": float(p.avg_cost),
+            "leverage": p.leverage,
             "last_price": float(price) if price is not None else None,
             "market_value": (float(price) * float(p.quantity)) if price is not None else None,
+            "notional_value": (float(price) * float(p.quantity) * p.leverage) if price is not None else None,
         })
 
     # Prepare response data - exclude expensive asset curve calculation for frequent updates
@@ -257,7 +264,11 @@ async def _send_snapshot(db: Session, account_id: int):
     ai_decisions = (
         db.query(AIDecisionLog).filter(AIDecisionLog.account_id == account_id).order_by(AIDecisionLog.decision_time.desc()).limit(20).all()
     )
-    positions_value = calc_positions_value(db, account_id)
+    positions_notional_value = calc_positions_value(db, account_id)
+
+    total_notional_assets = positions_notional_value + float(account.current_cash)
+    initial_capital = float(account.initial_capital)
+    return_rate = (total_notional_assets / initial_capital) - 1 if initial_capital > 0 else 0.0
 
     overview = {
         "account": {
@@ -269,8 +280,9 @@ async def _send_snapshot(db: Session, account_id: int):
             "current_cash": float(account.current_cash),
             "frozen_cash": float(account.frozen_cash),
         },
-        "total_assets": positions_value + float(account.current_cash),
-        "positions_value": positions_value,
+        "return_rate": return_rate,
+        "total_notional_value": total_notional_assets,
+        "positions_notional_value": positions_notional_value,
     }
     # enrich positions with latest price and market value
     enriched_positions = []
@@ -295,8 +307,10 @@ async def _send_snapshot(db: Session, account_id: int):
             "quantity": float(p.quantity),
             "available_quantity": float(p.available_quantity),
             "avg_cost": float(p.avg_cost),
+            "leverage": p.leverage,
             "last_price": float(price) if price is not None else None,
             "market_value": (float(price) * float(p.quantity)) if price is not None else None,
+            "notional_value": (float(price) * float(p.quantity) * p.leverage) if price is not None else None,
         })
 
     # Prepare response data

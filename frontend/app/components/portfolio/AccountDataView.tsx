@@ -25,8 +25,9 @@ interface Account {
 
 interface Overview {
   account: Account
-  total_assets: number
-  positions_value: number
+  return_rate: number
+  total_notional_value: number
+  positions_notional_value: number
 }
 
 interface Position {
@@ -39,8 +40,10 @@ interface Position {
   quantity: number
   available_quantity: number
   avg_cost: number
+  leverage: number
   last_price?: number | null
   market_value?: number | null
+  notional_value?: number | null
 }
 
 interface Order {
@@ -53,6 +56,7 @@ interface Order {
   order_type: string
   price?: number
   quantity: number
+  leverage: number
   filled_quantity: number
   status: string
 }
@@ -244,6 +248,7 @@ function OrderBook({ orders, onCancelOrder }: { orders: Order[], onCancelOrder: 
             <TableHead>Type</TableHead>
             <TableHead>Price</TableHead>
             <TableHead>Qty</TableHead>
+            <TableHead>Leverage</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Actions</TableHead>
           </TableRow>
@@ -258,6 +263,7 @@ function OrderBook({ orders, onCancelOrder }: { orders: Order[], onCancelOrder: 
               <TableCell>{o.order_type}</TableCell>
               <TableCell>{o.price ?? '-'}</TableCell>
               <TableCell>{o.quantity}</TableCell>
+              <TableCell>{o.leverage}</TableCell>
               <TableCell>{o.status}</TableCell>
               <TableCell>
                 {o.status === 'PENDING' ? (
@@ -286,26 +292,27 @@ function PositionList({ positions }: { positions: Position[] }) {
         <TableHeader>
           <TableRow>
             <TableHead>Symbol</TableHead>
-            <TableHead>Name</TableHead>
             <TableHead>Qty</TableHead>
+            <TableHead>Leverage</TableHead>
             <TableHead>Avg Cost</TableHead>
             <TableHead>Last Price</TableHead>
-            <TableHead>Market Value</TableHead>
+            <TableHead>Notional Value</TableHead>
             <TableHead>P&L</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {positions.map(p => {
-            const pnl = p.last_price && p.market_value ? p.market_value - (p.quantity * p.avg_cost) : 0
+            const marketValue = p.last_price ? p.quantity * p.last_price : 0
+            const pnl = p.last_price ? marketValue - (p.quantity * p.avg_cost) : 0
             const pnlPercent = p.avg_cost > 0 ? (pnl / (p.quantity * p.avg_cost)) * 100 : 0
             return (
               <TableRow key={p.id}>
                 <TableCell>{p.symbol}.{p.market}</TableCell>
-                <TableCell>{p.name}</TableCell>
                 <TableCell>{p.quantity.toLocaleString()}</TableCell>
+                <TableCell>{p.leverage}x</TableCell>
                 <TableCell>${p.avg_cost.toFixed(4)}</TableCell>
                 <TableCell>${p.last_price?.toFixed(4) ?? '-'}</TableCell>
-                <TableCell>${p.market_value?.toFixed(2) ?? '-'}</TableCell>
+                <TableCell>${p.notional_value?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? '-'}</TableCell>
                 <TableCell className={pnl >= 0 ? 'text-green-600' : 'text-red-600'}>
                   ${pnl.toFixed(2)} ({pnlPercent.toFixed(2)}%)
                 </TableCell>
@@ -408,14 +415,14 @@ function AIDecisionLog({ aiDecisions }: { aiDecisions: AIDecision[] }) {
 
 // Portfolio Pie Chart Component
 function PortfolioPieChart({ overview, positions }: { overview: Overview, positions: Position[] }) {
-  // Calculate portfolio composition
-  const totalValue = overview.total_assets
+  // Calculate portfolio composition based on notional value
+  const totalValue = overview.total_notional_value
   const cashValue = overview.account.current_cash
 
   // Group positions by symbol for the pie chart
   const positionData = positions.reduce((acc, position) => {
     const key = `${position.symbol}.${position.market}`
-    const value = position.market_value || 0
+    const value = position.notional_value || 0
     if (acc[key]) {
       acc[key] += value
     } else {
@@ -477,10 +484,10 @@ function PortfolioPieChart({ overview, positions }: { overview: Overview, positi
         <div className="absolute inset-0 flex flex-col justify-center pointer-events-none mb-4">
           <div className="text-center">
             <div className="text-md font-bold">
-              ${totalValue.toLocaleString()}
+              {(overview.return_rate * 100).toFixed(2)}%
             </div>
             <div className="text-xs text-gray-500 mt-1">
-              Total
+              Return Rate
             </div>
           </div>
         </div>
